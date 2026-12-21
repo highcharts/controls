@@ -264,44 +264,67 @@ export class ColorControl extends Control<ColorControlParams> {
             Object.assign(
                 document.createElement('div'),
                 {
-                    className: 'hcc-color-mode-menu hcc-hidden'
+                    className: 'hcc-color-mode-menu',
+                    id: this.getScopedId('color-mode-menu')
                 }
             )
         );
+        this.colorModeMenu.setAttribute('popover', 'auto');
+        this.colorModeButton.setAttribute('popovertarget', this.colorModeMenu.id);
+        this.colorModeButton.setAttribute('aria-expanded', 'false');
 
-        (['single', 'light', 'dark'] as ColorMode[]).forEach((mode) => {
+        (['single', 'dual', 'light', 'dark'] as const).forEach((mode) => {
             const option = document.createElement('button');
             option.type = 'button';
             option.className = 'hcc-color-mode-option';
             option.dataset.mode = mode;
 
-            const label = mode === 'single' ? 'Single color' : mode === 'light' ? 'Light mode' : 'Dark mode';
-            const icon = mode === 'single' ? '◐' : mode === 'light' ? '☀' : '☾';
+            const label = mode === 'single' ? 'Single color' : mode === 'dual' ? 'Dual color' : mode === 'light' ? 'Light mode' : 'Dark mode';
             option.title = label;
-            option.innerHTML = `<span class="hcc-color-mode-icon">${icon}</span><span class="hcc-color-mode-label">${label}</span>`;
+            if (mode === 'single' || mode === 'dual') {
+                option.classList.add('hcc-color-type-option');
+                const description = mode === 'single' ?
+                    'One color for both light and dark themes.' :
+                    'Separate colors for light and dark themes.';
+                option.innerHTML = `<span class="hcc-color-type-indicator" aria-hidden="true"></span><span><span class="hcc-color-mode-label">${label}</span><span class="hcc-color-mode-description">${description}</span></span>`;
+            } else {
+                option.classList.add('hcc-color-scheme-option');
+                const icon = mode === 'light' ? '☀' : '☾';
+                option.innerHTML = `<span class="hcc-color-mode-icon" aria-hidden="true">${icon}</span><span class="hcc-color-mode-label">${label}</span><span class="hcc-color-scheme-check" aria-hidden="true">✓</span>`;
+            }
 
             option.addEventListener('click', () => {
-                this.setColorMode(mode);
-                this.colorModeMenu?.classList.add('hcc-hidden');
+                if (mode === 'dual') {
+                    if (this.colorMode === 'single') {
+                        this.setColorMode(this.getCurrentColorMode());
+                    }
+                } else {
+                    this.setColorMode(mode);
+                    this.colorModeMenu?.hidePopover();
+                }
             });
 
             if (this.colorModeMenu) {
+                if (mode === 'light') {
+                    const description = document.createElement('div');
+                    description.className = 'hcc-color-scheme-description';
+                    description.textContent = 'Edit and preview one at a time:';
+                    this.colorModeMenu.appendChild(description);
+                }
                 this.colorModeMenu.appendChild(option);
             }
         });
 
-        this.colorModeButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.colorModeMenu?.classList.toggle('hcc-hidden');
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!this.colorModeMenu || !this.colorModeButton) {
-                return;
-            }
-            const target = e.target as Node;
-            if (!this.colorModeMenu.contains(target) && !this.colorModeButton.contains(target)) {
-                this.colorModeMenu.classList.add('hcc-hidden');
+        this.colorModeMenu.addEventListener('toggle', () => {
+            const isOpen = this.colorModeMenu?.matches(':popover-open') ?? false;
+            this.colorModeButton?.setAttribute('aria-expanded', String(isOpen));
+            if (isOpen) {
+                this.positionColorModeMenu();
+                window.addEventListener('resize', this.positionColorModeMenu);
+                document.addEventListener('scroll', this.positionColorModeMenu, true);
+            } else {
+                window.removeEventListener('resize', this.positionColorModeMenu);
+                document.removeEventListener('scroll', this.positionColorModeMenu, true);
             }
         });
 
@@ -681,6 +704,27 @@ export class ColorControl extends Control<ColorControlParams> {
         this.colorInput.style.background = 'transparent';
     }
 
+    private positionColorModeMenu = (event?: Event): void => {
+        if (!this.colorModeButton || !this.colorModeMenu || event?.target === this.colorModeMenu) {
+            return;
+        }
+
+        const margin = 8;
+        const gap = 6;
+        const trigger = this.colorModeButton.getBoundingClientRect();
+        const menu = this.colorModeMenu;
+        menu.style.maxHeight = `${Math.max(0, window.innerHeight - 2 * margin)}px`;
+        const bounds = menu.getBoundingClientRect();
+        const below = Math.max(0, window.innerHeight - margin - trigger.bottom - gap);
+        const above = Math.max(0, trigger.top - gap - margin);
+        const openBelow = below >= bounds.height || below >= above;
+        const available = openBelow ? below : above;
+        menu.style.maxHeight = `${available}px`;
+        const height = Math.min(bounds.height, available);
+        menu.style.top = `${openBelow ? trigger.bottom + gap : trigger.top - gap - height}px`;
+        menu.style.left = `${Math.max(margin, Math.min(trigger.right - bounds.width, window.innerWidth - bounds.width - margin))}px`;
+    };
+
     private getCurrentColorMode(): ColorMode {
         const computedStyle = window.getComputedStyle(document.documentElement);
         const scheme = computedStyle.colorScheme;
@@ -715,8 +759,8 @@ export class ColorControl extends Control<ColorControlParams> {
 
         Array.from(this.colorModeMenu.querySelectorAll('.hcc-color-mode-option')).forEach((option) => {
             const button = option as HTMLButtonElement;
-            const mode = button.dataset.mode as ColorMode;
-            const isActive = mode === this.colorMode;
+            const mode = button.dataset.mode;
+            const isActive = mode === 'dual' ? this.colorMode !== 'single' : mode === this.colorMode;
             button.classList.toggle('active', isActive);
             button.setAttribute('aria-pressed', String(isActive));
         });
@@ -825,6 +869,8 @@ export class ColorControl extends Control<ColorControlParams> {
      */
     destroy(): void {
         this.resetColorInputSession();
+        window.removeEventListener('resize', this.positionColorModeMenu);
+        document.removeEventListener('scroll', this.positionColorModeMenu, true);
         if (this.hideRangeHandler) {
             document.removeEventListener('click', this.hideRangeHandler);
         }

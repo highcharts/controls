@@ -721,18 +721,26 @@ highcharts-separator {
 }
 
 .hcc-color-mode-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 0.35em);
-    display: inline-flex;
+    position: fixed;
+    inset: auto;
+    top: 0;
+    left: 0;
+    margin: 0;
+    overflow: auto;
     flex-direction: column;
     gap: 0.25em;
+    width: min(19em, calc(100vw - 2em));
+    box-sizing: border-box;
     padding: 0.35em;
     border: 1px solid light-dark(#d9d9d9, #555555);
     border-radius: 0.55em;
     background: light-dark(#ffffff, #181818);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
     z-index: 10;
+}
+
+.hcc-color-mode-menu:popover-open {
+    display: flex;
 }
 
 .hcc-color-mode-option {
@@ -762,6 +770,52 @@ highcharts-separator {
 
 .hcc-color-mode-label {
     display: inline-block;
+}
+
+.hcc-color-type-option {
+    align-items: flex-start;
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.hcc-color-type-indicator {
+    flex: none;
+    width: 0.85em;
+    height: 0.85em;
+    margin-top: 0.15em;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+
+.hcc-color-type-option.active .hcc-color-type-indicator {
+    box-shadow: inset 0 0 0 2px light-dark(#ffffff, #181818);
+    background: currentColor;
+}
+
+.hcc-color-mode-description,
+.hcc-color-scheme-description {
+    display: block;
+    color: light-dark(#666666, #bbbbbb);
+    font-weight: normal;
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.hcc-color-scheme-description {
+    padding: 0.2em 0.8em 0 2em;
+}
+
+.hcc-color-scheme-option {
+    margin-left: 1.4em;
+}
+
+.hcc-color-scheme-check {
+    margin-left: auto;
+    visibility: hidden;
+}
+
+.hcc-color-scheme-option.active .hcc-color-scheme-check {
+    visibility: visible;
 }
 
 .hcc-color-mode-option:hover,

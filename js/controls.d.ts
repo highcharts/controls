@@ -167,6 +167,7 @@ declare class ColorControl extends Control<ColorControlParams> {
      */
     protected updateUI(): void;
     private updateColorSwatch;
+    private positionColorModeMenu;
     private getCurrentColorMode;
     private updateModeButtons;
     private setColorMode;
